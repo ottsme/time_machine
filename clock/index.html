@@ -36,8 +36,8 @@ body.sheet #stage{padding-bottom:58vh;align-items:flex-end}
 @keyframes blink{0%,49%{visibility:visible}50%,100%{visibility:hidden}}
 /* v2.9: the future label (PERHAPS, SCI-FI) is part of the first text line, muted, in small capitals */
 .lab{text-transform:uppercase;white-space:nowrap;display:inline-block}
-.lab.serif{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:600;letter-spacing:.12em}
-.lab.sans{font-family:Inter,sans-serif;font-style:normal;font-weight:600;letter-spacing:.14em}
+.lab.serif{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:600;letter-spacing:.06em}
+.lab.sans{font-family:Inter,sans-serif;font-style:italic;font-weight:500;letter-spacing:.06em}
 #labMeasure{position:absolute;left:-9999px;top:0;visibility:hidden}
 #logo{position:absolute;pointer-events:none;background:center/contain no-repeat}
 #logo.flat{background-image:none!important;-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat}
@@ -157,7 +157,7 @@ body.sheet #sheet{transform:none}
  <div class="pane" id="p-layout"><div id="layoutCtl"></div>
   <div class="row"><button class="btn" id="reset">Reset all</button><button class="btn" id="copy">Copy values</button></div>
   <textarea id="out" readonly aria-label="Current values"></textarea>
-  <p class="hint">History Clock simulator v2.9.2. Values are kept on this phone.</p>
+  <p class="hint">History Clock simulator v2.9.3. Values are kept on this phone.</p>
  </div>
  <div class="pane" id="p-review">
   <h3>This year</h3>
@@ -196,7 +196,7 @@ const DEF={
  trueSize:false, mm:38, pxmm:5.4, fit:0.92,
  yearSize:112, yearY:146, eventSize:28, eventW:340, maxLines:3,
  // v2.9: the text block is centred on the visual centre of the room below the year (to the pill; in always-on to the bottom arc)
- centreMode:'midpoint', textNudge:0, labelSize:16, labelGap:9,
+ centreMode:'midpoint', textNudge:0, labelScale:1.05, labelGap:0, // v2.9.3: the label as small capitals of the event text's size (capitals as tall as its lower case), italic, with a colon
  logo:true, logoStyle:'drawn', logoSize:26, logoNudge:0, c_logo:'#9e0303', o_logo:1,
  friezeR:186, friezeW:14, textGap:3,
  comps:'pill', pillW:132, pillH:46, pillLift:0, compR:136, compD:66, compGap:60,
@@ -218,7 +218,7 @@ try{const s=JSON.parse(localStorage.getItem('hc-sim')||'{}');for(const k in s)if
  if(s._v&&s._v<'2.9.1')Object.assign(V,{centreMode:DEF.centreMode,textNudge:DEF.textNudge}); // v2.9.1: Ott found the area centre too high; midpoint by default
  if(s._v&&s._v<'1.5')Object.assign(V,{tick:'none',comps:'pill',yearY:DEF.yearY,eventY:DEF.eventY,eventW:DEF.eventW,statusGap:DEF.statusGap});}catch(e){}
 const rgba=(h,o)=>{const [r,g,b]=hex(h);return `rgba(${r},${g},${b},${o})`;};
-function save(){try{localStorage.setItem('hc-sim',JSON.stringify({...V,_v:'2.9.2'}));}catch(e){}}
+function save(){try{localStorage.setItem('hc-sim',JSON.stringify({...V,_v:'2.9.3'}));}catch(e){}}
 
 /* ---------- time ---------- */
 let live=true, manualIdx=0, ff=0;
@@ -506,7 +506,7 @@ function draw(){
  e.innerHTML='';e.style.fontSize=V.eventSize+'px';e.style.color=cc('c_event',soft);e.style.opacity=ev.ph?.62*V.o_event:V.o_event;
  L.lines.forEach((ln,k)=>{const d=document.createElement('div');d.style.cssText=`left:${C-ln.fw/2}px;top:${ln.y}px;width:${ln.fw}px`;
   if(k===0&&lab){const s=document.createElement('span');s.className='lab '+V.labelFont;s.textContent=lab;
-   s.style.cssText=`font-size:${V.labelSize}px;margin-right:${V.labelGap}px;color:${cc('c_status',soft)};opacity:${V.o_status}`;d.appendChild(s);}
+   s.textContent=lab+':';s.style.cssText=`font-size:${labelPx().toFixed(2)}px;margin-right:${V.labelGap}px;color:${cc('c_status',soft)};opacity:${V.o_status}`;d.appendChild(s);d.appendChild(document.createTextNode(' '));}
   d.appendChild(document.createTextNode(ln.t));e.appendChild(d);});
  e.classList.toggle('ph',ev.ph);e.classList.toggle('over',L.over);
  // complications or sponsor
@@ -567,7 +567,12 @@ function centroid(y0,y1){ // the centre the eye sees: the centre of area of the 
 function textRoom(aod){const pb=pillBox();return {top:yearInk().bottom,bottom:aod?C+innerLimit():pb.y+pb.h/2};} // the eye reads the pill as a whole: the room ends at its middle (Ott, 6 Dec)
 function textCentre(aod){const r=textRoom(aod);return (V.centreMode==='midpoint'?(r.top+r.bottom)/2:centroid(r.top,r.bottom))+V.textNudge;}
 function logoBox(){const top=C-innerLimit(),bot=yearInk().top,c=(top+bot)/2+V.logoNudge,s=V.logoSize;return {x:C-s/2,y:c-s/2,s,top,bot};}
-function labelWidth(lab){if(!lab)return 0;const m=$('labMeasure');m.className='lab '+V.labelFont;m.style.fontSize=V.labelSize+'px';m.textContent=lab;return m.offsetWidth+V.labelGap;}
+function labelPx(){ // small capitals: the label's capitals as tall as the event text's lower case (x-height), times labelScale
+ measureCtx.font=`500 ${V.eventSize}px Inter, sans-serif`;const xh=measureCtx.measureText('x').actualBoundingBoxAscent||.546*V.eventSize;
+ measureCtx.font=V.labelFont==='sans'?'italic 500 100px Inter, sans-serif':"italic 600 100px 'Cormorant Garamond', serif";
+ const cap=(measureCtx.measureText('H').actualBoundingBoxAscent||(V.labelFont==='sans'?72.7:62.5))/100;
+ return V.labelScale*xh/cap;}
+function labelWidth(lab){if(!lab)return 0;const m=$('labMeasure');m.className='lab '+V.labelFont;m.style.fontSize=labelPx()+'px';m.textContent=lab+':';return m.offsetWidth+V.labelGap+textW(' ');}
 function layoutText(t,labW=0,aod=V.aod){
  const maxL=V.maxLines,em=eventMetrics(),lh=em.lh;
  const words=t?t.split(/ +/).filter(Boolean):[];
@@ -657,7 +662,7 @@ const LAYOUT=[
  ['h','Outlines'],['guides','Show outlines of all elements','bool'],
  ['h','Frieze'],['friezeR','Frieze outer edge (radius)','range',150,196,1],['friezeW','Frieze width','range',6,28,1],['textGap','Clearance inside the frieze','range',0,20,1],
  ['h','Event text'],['centreMode','Centre the text on','sel',['midpoint','visual']],['textNudge','Nudge the text up (−) or down (+)','range',-20,20,1],['eventSize','Event text size','range',14,34,.5],['maxLines','Lines at most','range',1,3,1],['eventW','Line width limit (the frieze caps it too)','range',240,400,2],
- ['h','Perhaps / Sci-fi label (start of line 1)'],['labelSize','Label size','range',10,24,.5],['labelGap','Space after the label','range',0,20,1],
+ ['h','Perhaps / Sci-fi label (start of line 1)'],['labelScale','Label capitals, × the text’s lower-case height','range',.8,1.4,.01],['labelGap','Extra space after the colon','range',0,12,1],
  ['h','Logo'],['logo','Logo above the year','bool'],['logoSize','Logo size','range',12,48,1],['logoNudge','Nudge the logo up (−) or down (+)','range',-30,30,1],
  ['h','Complications'],['comps','Style','sel',['pill','arc']],['pillW','Pill width','range',70,160,1],['pillH','Pill height','range',24,50,1],['pillLift','Pill lift from the clearance line (− = into the frieze)','range',-20,40,1],
  ['h','Two circles (arc style)'],['compR','Distance from centre','range',100,180,1],['compD','Circle size','range',48,90,1],['compGap','Spread (degrees)','range',40,180,2]
