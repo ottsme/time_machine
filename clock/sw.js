@@ -1,7 +1,7 @@
 // Network first: when online, every launch loads the newest clock from GitHub Pages;
 // offline, the last version seen is served from the cache.
 const CACHE = 'history-clock';
-const CORE = ['./', './index.html', './manifest.webmanifest', './data.js', './icon-192.png', './icon-512.png'];
+const CORE = ['./', './index.html', './manifest.webmanifest', './data.js', './icon-192.png', './icon-512.png', './logo.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}));
