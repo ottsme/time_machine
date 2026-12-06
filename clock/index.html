@@ -157,7 +157,7 @@ body.sheet #sheet{transform:none}
  <div class="pane" id="p-layout"><div id="layoutCtl"></div>
   <div class="row"><button class="btn" id="reset">Reset all</button><button class="btn" id="copy">Copy values</button></div>
   <textarea id="out" readonly aria-label="Current values"></textarea>
-  <p class="hint">History Clock simulator v2.9.1. Values are kept on this phone.</p>
+  <p class="hint">History Clock simulator v2.9.2. Values are kept on this phone.</p>
  </div>
  <div class="pane" id="p-review">
   <h3>This year</h3>
@@ -199,11 +199,11 @@ const DEF={
  centreMode:'midpoint', textNudge:0, labelSize:16, labelGap:9,
  logo:true, logoStyle:'drawn', logoSize:26, logoNudge:0, c_logo:'#9e0303', o_logo:1,
  friezeR:186, friezeW:14, textGap:3,
- comps:'pill', pillW:132, pillH:46, pillLift:2, compR:136, compD:66, compGap:60,
+ comps:'pill', pillW:132, pillH:46, pillLift:0, compR:136, compD:66, compGap:60,
  // colours: '' = automatic (follows the era colour drift), otherwise a fixed colour
  c_year:'', c_ad:'', c_event:'', c_status:'', c_bandOn:'', c_bandOff:'#ffffff', c_labOn:'', c_labOff:'#ffffff', c_now:'#ffffff', c_marker:'#f4ead8', markerFill:'#9b111e',
  c_compText:'', c_compBorder:'#ffffff', c_compFill:'#000000',
- o_ad:.45, o_event:1, o_status:.8, o_bandOff:.22, o_bandOn:.22, w_bandOn:3, o_labOff:.38, labHi:false, o_now:.75, o_compBorder:.16, o_compFill:.32
+ o_ad:.45, o_event:1, o_status:1, o_bandOff:.22, o_bandOn:.22, w_bandOn:3, o_labOff:.38, labHi:false, o_now:.75, o_compBorder:.16, o_compFill:.32
 };
 let V={...DEF};
 try{const s=JSON.parse(localStorage.getItem('hc-sim')||'{}');for(const k in s)if(k in DEF)V[k]=s[k];
@@ -214,10 +214,11 @@ try{const s=JSON.parse(localStorage.getItem('hc-sim')||'{}');for(const k in s)if
  if(s._v&&s._v<'2.1')Object.assign(V,{eventY:DEF.eventY,eventSize:DEF.eventSize,textGap:DEF.textGap}); // 26 px since v2.1, as on the watch // larger for legibility, as on the watch // ruby // Galaxy Watch Ultra: 1.5-inch screen, about 38 mm
  if(s._v&&s._v<'2.3')Object.assign(V,{pattern:DEF.pattern,glowTail:DEF.glowTail,eventY:DEF.eventY,eventSize:DEF.eventSize,pillW:DEF.pillW,pillH:DEF.pillH,o_bandOn:DEF.o_bandOn,w_bandOn:DEF.w_bandOn}); // v2.3 = watch face v0.8: stronger friezes, longer glow, 28 px text, larger pill, current era not highlighted
  if(s._v&&s._v<'2.6')Object.assign(V,{glowStr:DEF.glowStr}); // v2.6: softer, golden seconds glow
+ if(s._v&&s._v<'2.9.2')Object.assign(V,{o_status:DEF.o_status,pillLift:DEF.pillLift,textNudge:DEF.textNudge}); // v2.9.2: label at full strength; pill down to the clearance line; text centred on the pill's middle (Ott's nudge of 10 px)
  if(s._v&&s._v<'2.9.1')Object.assign(V,{centreMode:DEF.centreMode,textNudge:DEF.textNudge}); // v2.9.1: Ott found the area centre too high; midpoint by default
  if(s._v&&s._v<'1.5')Object.assign(V,{tick:'none',comps:'pill',yearY:DEF.yearY,eventY:DEF.eventY,eventW:DEF.eventW,statusGap:DEF.statusGap});}catch(e){}
 const rgba=(h,o)=>{const [r,g,b]=hex(h);return `rgba(${r},${g},${b},${o})`;};
-function save(){try{localStorage.setItem('hc-sim',JSON.stringify({...V,_v:'2.9.1'}));}catch(e){}}
+function save(){try{localStorage.setItem('hc-sim',JSON.stringify({...V,_v:'2.9.2'}));}catch(e){}}
 
 /* ---------- time ---------- */
 let live=true, manualIdx=0, ff=0;
@@ -289,7 +290,7 @@ function colours(i){
 /* ---------- the frieze and the field: one design per sub-period, drawn in code so they can fade into each other ----------
    Each design has a ring (the frieze, between radii fi and fo, which the text never crosses)
    and an optional faint field texture inside it. The seconds glow lights up the frieze only. */
-const PERIODS=[[0,'laurel'],[200,'meander'],[330,'tesserae'],[600,'knotwork'],[1100,'tracery'],[1500,'starchart'],[1800,'gears'],[1900,'blueprint'],[2027,'orbits']].map(p=>[idxOfYear(p[0]),p[1]]);
+const PERIODS=[[0,'laurel'],[200,'meander'],[330,'tesserae'],[600,'knotwork'],[1100,'tracery'],[1500,'compass'],[1800,'gears'],[1900,'blueprint'],[2027,'orbits']].map(p=>[idxOfYear(p[0]),p[1]]);
 function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};}
 const f1=n=>n.toFixed(1);
 const circ=(r,att)=>`<circle cx="225" cy="225" r="${f1(r)}" fill="none" stroke="currentColor" ${att}></circle>`;
@@ -344,16 +345,27 @@ const PAT={
   for(let i=0;i<12;i++){const [x,y]=pt(i*30,rr);field+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(cr)}" stroke-opacity=".08" stroke-width="1"></circle>`;}
   field+=`<circle cx="225" cy="225" r="60" stroke-opacity=".1"></circle></g>`;
   return {ring,field};},
- starchart(fi,fo){ // astrolabe limb with graduations; engraved chart in the field
-  const r=rnd(7);let ring=`${circ(fi,'stroke-opacity=".24"')}${circ(fo,'stroke-opacity=".24"')}<g stroke="currentColor" stroke-opacity=".3">`;
-  for(let a=0;a<360;a+=3){const big=a%15===0,[x1,y1]=pt(a,fo),[x2,y2]=pt(a,big?fi:fo-(fo-fi)*.42);ring+=`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke-width="${big?1.2:.8}"></line>`;}
-  ring+='</g>';
-  let field='<g stroke="currentColor" fill="none">';
-  for(let rr=40;rr<fi-8;rr+=34)field+=`<circle cx="225" cy="225" r="${rr}" stroke-opacity=".08"></circle>`;
-  for(let i=0;i<24;i++){const [x1,y1]=pt(i*15,40),[x2,y2]=pt(i*15,fi-4);field+=`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke-opacity=".05"></line>`;}
-  field+='<polyline points="118,140 150,118 190,128 214,104" stroke-opacity=".2"></polyline><polyline points="300,330 328,352 356,338" stroke-opacity=".2"></polyline></g>';
-  for(let n=0;n<40;n++){const a=r()*360,d=Math.sqrt(r())*(fi-10),[x,y]=pt(a,d);field+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="${[.7,1,1.3,1.7][n%4]}" fill="currentColor" fill-opacity="${(.15+r()*.45).toFixed(2)}"></circle>`;}
-  return {ring,field};},
+ compass(fi,fo){ // Early Modern, the age of discovery: the rim of a portolan chart's compass rose, 32 winds joined by rhumb lines;
+  // fleur-de-lis at north, a cross at east (towards Jerusalem), as on the charts of the 1500s
+  const w=fo-fi,mid=(fi+fo)/2;
+  let web='<g stroke="currentColor" stroke-opacity=".15" stroke-width=".8" fill="none">',pts='<g fill="currentColor" fill-opacity=".36">';
+  for(let i=0;i<32;i++){const a=i*11.25,b=a+11.25,[x1,y1]=pt(a,fi+.5),[x2,y2]=pt(b,fo-.5),[x3,y3]=pt(a,fo-.5),[x4,y4]=pt(b,fi+.5);
+   web+=`<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}M${f1(x3)} ${f1(y3)}L${f1(x4)} ${f1(y4)}"></path>`;
+   if(i===0||i===8)continue; // north and east get their own marks
+   const lvl=i%4===0?0:i%2===0?1:2,half=[1.9,1.4,.9][lvl],r0=fi+[0,2,4][lvl],r1=fo-[0,1.5,3.5][lvl];
+   const [ax,ay]=pt(a,r1),[bx,by]=pt(a+half,mid),[cx,cy]=pt(a,r0),[dx,dy]=pt(a-half,mid);
+   pts+=`<path d="M${f1(ax)} ${f1(ay)}L${f1(bx)} ${f1(by)}L${f1(cx)} ${f1(cy)}L${f1(dx)} ${f1(dy)}Z"${lvl===2?' fill-opacity=".26"':''}></path>`;}
+  pts+='</g>';
+  // fleur-de-lis at north, drawn upright at the top of the band (y from C-fo to C-fi), pointing outward
+  const t=C-fo,u=w/14,X=x=>f1(C+x*u),Y=y=>f1(t+y*u);
+  const fleur=`<path d="M${X(0)} ${Y(-1)}C${X(2.2)} ${Y(2.5)} ${X(2)} ${Y(5.5)} ${X(0)} ${Y(8)}C${X(-2)} ${Y(5.5)} ${X(-2.2)} ${Y(2.5)} ${X(0)} ${Y(-1)}Z`+
+   `M${X(-1)} ${Y(8)}C${X(-3)} ${Y(4)} ${X(-7)} ${Y(4)} ${X(-6.5)} ${Y(7)}C${X(-6.3)} ${Y(8.5)} ${X(-4.5)} ${Y(8.6)} ${X(-4.2)} ${Y(7.2)}C${X(-3.5)} ${Y(8.6)} ${X(-2)} ${Y(9)} ${X(-1)} ${Y(9.4)}Z`+
+   `M${X(1)} ${Y(8)}C${X(3)} ${Y(4)} ${X(7)} ${Y(4)} ${X(6.5)} ${Y(7)}C${X(6.3)} ${Y(8.5)} ${X(4.5)} ${Y(8.6)} ${X(4.2)} ${Y(7.2)}C${X(3.5)} ${Y(8.6)} ${X(2)} ${Y(9)} ${X(1)} ${Y(9.4)}Z`+
+   `M${X(-3.2)} ${Y(9.2)}H${X(3.2)}V${Y(10.6)}H${X(-3.2)}Z M${X(-1)} ${Y(10.6)}L${X(0)} ${Y(14.5)}L${X(1)} ${Y(10.6)}Z"/>`;
+  // cross at east
+  const [ex,ey]=pt(90,mid),s2=w*.42;
+  const cross=`<path d="M${f1(ex-s2)} ${f1(ey)}H${f1(ex+s2)}M${f1(ex+s2*.35)} ${f1(ey-s2*.75)}V${f1(ey+s2*.75)}" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" fill="none"></path>`;
+  return {ring:`${circ(fi,'stroke-opacity=".24"')}${circ(fo,'stroke-opacity=".24"')}${web}</g>${pts}<g fill="currentColor" fill-opacity=".42">${fleur}</g>${cross}`,field:''};},
  gears(fi,fo){ // industrial age: cog ring, engraving hatch in the field
   let d='';const N=Math.round(2*Math.PI*fo/18);
   for(let i=0;i<N;i++){const a=i*360/N,w=360/N;[[a,fi+2],[a+w*.15,fo],[a+w*.5,fo],[a+w*.65,fi+2]].forEach(([b,r],j)=>{const [x,y]=pt(b,r);d+=((i||j)?'L':'M')+f1(x)+' '+f1(y)+' ';});}
@@ -552,7 +564,7 @@ function eventMetrics(){ // where the letters sit inside a line slot of height 1
 function centroid(y0,y1){ // the centre the eye sees: the centre of area of the room between y0 and y1 inside the clearance circle
  const r=innerLimit();let a=0,m=0;for(let y=y0;y<y1;y+=.5){const w=2*Math.sqrt(Math.max(0,r*r-(y-C)*(y-C)));a+=w;m+=w*y;}
  return a?m/a:(y0+y1)/2;}
-function textRoom(aod){return {top:yearInk().bottom,bottom:aod?C+innerLimit():pillBox().y};}
+function textRoom(aod){const pb=pillBox();return {top:yearInk().bottom,bottom:aod?C+innerLimit():pb.y+pb.h/2};} // the eye reads the pill as a whole: the room ends at its middle (Ott, 6 Dec)
 function textCentre(aod){const r=textRoom(aod);return (V.centreMode==='midpoint'?(r.top+r.bottom)/2:centroid(r.top,r.bottom))+V.textNudge;}
 function logoBox(){const top=C-innerLimit(),bot=yearInk().top,c=(top+bot)/2+V.logoNudge,s=V.logoSize;return {x:C-s/2,y:c-s/2,s,top,bot};}
 function labelWidth(lab){if(!lab)return 0;const m=$('labMeasure');m.className='lab '+V.labelFont;m.style.fontSize=V.labelSize+'px';m.textContent=lab;return m.offsetWidth+V.labelGap;}
@@ -597,7 +609,7 @@ function guides(L,pb,labW=0,aod=V.aod){
  s+=box($('year'),'#ff5ad2','year');s+=box($('ad'),'#ff9de6','AD');
  // v2.9: the room for the text (year to pill, or to the bottom arc in always-on), its visual centre, and the block's letters
  const yi=yearInk(),rm=textRoom(aod),cy=textCentre(aod),em=eventMetrics(),lh=em.lh,hl=(y,col,lab,dash)=>`<line x1="120" x2="330" y1="${f1(y)}" y2="${f1(y)}" stroke="${col}" stroke-width="1"${dash?' stroke-dasharray="3 3"':''}></line><text x="334" y="${f1(y+3)}" fill="${col}" font-size="8" font-family="Inter,sans-serif">${lab}</text>`;
- s+=hl(yi.top,'#ff5ad2','year ink top',1)+hl(rm.top,'#ff5ad2','year ink bottom',1)+hl(rm.bottom,'#ffa04a',aod?'bottom arc':'pill top',1)+hl(cy,'#ff4a4a',V.centreMode==='midpoint'?'midpoint':'visual centre',0);
+ s+=hl(yi.top,'#ff5ad2','year ink top',1)+hl(rm.top,'#ff5ad2','year ink bottom',1)+hl(rm.bottom,'#ffa04a',aod?'bottom arc':'pill middle',1)+hl(cy,'#ff4a4a',V.centreMode==='midpoint'?'midpoint':'visual centre',0);
  if(L.lines.length){const t0=L.lines[0].y+em.base-em.cap,t1=L.lines[L.lines.length-1].y+em.base,w=Math.max(...L.lines.map((ln,j)=>textW(ln.t)+(j===0?labW:0)));
   s+=`<rect x="${f1(C-w/2)}" y="${f1(t0)}" width="${f1(w)}" height="${f1(t1-t0)}" fill="none" stroke="#5aff8c" stroke-width="1"></rect><text x="${f1(C-w/2)}" y="${f1(t0-3)}" fill="#5aff8c" font-size="8" font-family="Inter,sans-serif">letters: ${f1(t0-rm.top)} above, ${f1(rm.bottom-t1)} below</text>`;
   L.lines.forEach(ln=>{s+=`<rect x="${f1(C-ln.fw/2)}" y="${f1(ln.y)}" width="${f1(ln.fw)}" height="${f1(lh)}" fill="none" stroke="#5aff8c" stroke-opacity=".4" stroke-dasharray="3 3"></rect>`;});}
